@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secure Messaging App (AES + RSA)</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,Helvetica,sans-serif;
+}
+
+body{
+    background:#0f172a;
+    color:#fff;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+}
+
+.container{
+    width:90%;
+    max-width:900px;
+    background:#1e293b;
+    padding:25px;
+    border-radius:15px;
+    box-shadow:0 0 20px rgba(0,0,0,.5);
+}
+
+h1{
+    text-align:center;
+    margin-bottom:20px;
+    color:#38bdf8;
+}
+
+label{
+    font-weight:bold;
+    display:block;
+    margin-top:15px;
+}
+
+textarea,input{
+    width:100%;
+    padding:10px;
+    margin-top:8px;
+    border:none;
+    border-radius:8px;
+    background:#334155;
+    color:white;
+}
+
+textarea{
+    height:90px;
+    resize:none;
+}
+
+button{
+    padding:12px 20px;
+    margin-top:20px;
+    margin-right:10px;
+    border:none;
+    border-radius:8px;
+    background:#0ea5e9;
+    color:white;
+    cursor:pointer;
+    font-size:16px;
+}
+
+button:hover{
+    background:#0284c7;
+}
+
+.output{
+    background:#0f172a;
+    padding:10px;
+    border-radius:8px;
+    margin-top:10px;
+    word-break:break-all;
+    min-height:45px;
+}
+
+small{
+    color:#94a3b8;
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<h1>Secure Messaging Web App</h1>
+
+<label>Enter Message</label>
+
+<textarea id="message"></textarea>
+
+<button onclick="encryptMessage()">Encrypt</button>
+
+<button onclick="decryptMessage()">Decrypt</button>
+
+<hr style="margin:20px 0">
+
+<label>AES Encrypted Message</label>
+
+<div class="output" id="encryptedMessage"></div>
+
+<label>Generated AES Key (Base64)</label>
+
+<div class="output" id="aesKey"></div>
+
+<label>RSA Public Key</label>
+
+<div class="output" id="publicKey"></div>
+
+<label>RSA Private Key</label>
+
+<div class="output" id="privateKey"></div>
+
+<label>Decrypted Message</label>
+
+<div class="output" id="decryptedMessage"></div>
+
+<br>
+
+<small>
+Assignment Demo:<br>
+✔ AES-256 Encryption<br>
+✔ RSA-2048 Key Pair Generation<br>
+✔ AES Decryption
+</small>
+
+</div>
+
+<script>
+
+let aesKey;
+let iv;
+let encryptedData;
+
+function arrayBufferToBase64(buffer){
+    let binary='';
+    let bytes=new Uint8Array(buffer);
+    bytes.forEach(b=>binary+=String.fromCharCode(b));
+    return btoa(binary);
+}
+
+function base64ToArrayBuffer(base64){
+    let binary=atob(base64);
+    let bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++){
+        bytes[i]=binary.charCodeAt(i);
+    }
+    return bytes.buffer;
+}
+
+async function encryptMessage(){
+
+let message=document.getElementById("message").value;
+
+if(message==""){
+alert("Enter message");
+return;
+}
+
+aesKey=await crypto.subtle.generateKey(
+{
+name:"AES-GCM",
+length:256
+},
+true,
+["encrypt","decrypt"]
+);
+
+iv=crypto.getRandomValues(new Uint8Array(12));
+
+let encoded=new TextEncoder().encode(message);
+
+encryptedData=await crypto.subtle.encrypt(
+{
+name:"AES-GCM",
+iv:iv
+},
+aesKey,
+encoded
+);
+
+document.getElementById("encryptedMessage").innerHTML=arrayBufferToBase64(encryptedData);
+
+let rawKey=await crypto.subtle.exportKey("raw",aesKey);
+
+document.getElementById("aesKey").innerHTML=arrayBufferToBase64(rawKey);
+
+generateRSAKeys();
+
+}
+
+async function decryptMessage(){
+
+if(!encryptedData){
+alert("Encrypt first");
+return;
+}
+
+let decrypted=await crypto.subtle.decrypt(
+{
+name:"AES-GCM",
+iv:iv
+},
+aesKey,
+encryptedData
+);
+
+let text=new TextDecoder().decode(decrypted);
+
+document.getElementById("decryptedMessage").innerHTML=text;
+
+}
+
+async function generateRSAKeys(){
+
+let keyPair=await crypto.subtle.generateKey(
+{
+name:"RSA-OAEP",
+modulusLength:2048,
+publicExponent:new Uint8Array([1,0,1]),
+hash:"SHA-256"
+},
+true,
+["encrypt","decrypt"]
+);
+
+let publicKey=await crypto.subtle.exportKey("spki",keyPair.publicKey);
+
+let privateKey=await crypto.subtle.exportKey("pkcs8",keyPair.privateKey);
+
+document.getElementById("publicKey").innerHTML=arrayBufferToBase64(publicKey);
+
+document.getElementById("privateKey").innerHTML=arrayBufferToBase64(privateKey);
+
+}
+
+</script>
+
+</body>
+</html>
